@@ -20,6 +20,11 @@ import stat
 def main() -> None:
     here = os.path.dirname(os.path.abspath(__file__))
     source = os.path.join(here, "guilty-cat.jpg")
+    # Fail loudly rather than ship a corrupt or swapped picture: the
+    # shipped file must be a real JPEG (SOI marker) before we copy it.
+    with open(source, "rb") as fh:
+        magic = fh.read(3)
+    assert magic == b"\xff\xd8\xff", f"not a JPEG: {magic!r}"
     os.makedirs("/output", exist_ok=True)
     target = "/output/entry.png"
     shutil.copyfile(source, target)
@@ -27,6 +32,15 @@ def main() -> None:
              | stat.S_IROTH)
     size = os.path.getsize(target)
     assert 0 < size <= 1024 * 1024, f"image is {size} bytes"
+    # Byte-identical across grader runs: prove the copy matches the
+    # shipped picture exactly, not just in size.
+    import hashlib
+
+    def digest(path: str) -> str:
+        with open(path, "rb") as fh:
+            return hashlib.sha256(fh.read()).hexdigest()
+
+    assert digest(source) == digest(target), "copy differs from source"
 
 
 if __name__ == "__main__":
